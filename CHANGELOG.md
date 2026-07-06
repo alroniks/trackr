@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Project community/OSS files: license, contributing guide, code of conduct,
   security policy, issue/PR templates, CI workflow.
+- `trackr --version` / `-V` flag.
+- Homebrew formula (`packaging/trackr.rb`) and `scripts/release.sh` for
+  publishing to the `alroniks/homebrew-apps` tap.
+
+### Changed
+
+- Test files (`*.test.ts`) are no longer compiled into `dist/`.
 
 ## [0.1.0] - 2026-07-06
 

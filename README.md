@@ -13,7 +13,24 @@ A local-first CLI that snapshots social media stats (followers, views,
 engagement) for accounts you own, and stores them locally for trend tracking.
 No server, no accounts, no SaaS backend.
 
-## Setup
+## Install
+
+### Homebrew (macOS)
+
+```
+brew tap alroniks/apps
+brew install trackr
+trackr init
+```
+
+The formula doesn't download Playwright's browser builds automatically (see
+its `Caveats` output for the exact command) — fetch them once with:
+
+```
+"$(brew --prefix trackr)"/libexec/lib/node_modules/trackr/node_modules/.bin/playwright install chromium firefox
+```
+
+### From source
 
 ```
 npm install

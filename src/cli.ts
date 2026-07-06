@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { Command } from "commander";
 import { runInitWizard } from "./wizard/init.js";
 import { loadConfig } from "./config/store.js";
@@ -23,8 +24,11 @@ import { PlatformSchema, type AccountConfig, type TrackrConfig } from "./config/
 import { insertSnapshot, latestSnapshots, latestValueFor, seriesSnapshots } from "./storage/snapshots.js";
 import { exportLatestFetch } from "./export/json.js";
 
+const require = createRequire(import.meta.url);
+const { version } = require("../package.json") as { version: string };
+
 const program = new Command();
-program.name("trackr").description("Local-first social stats tracker");
+program.name("trackr").description("Local-first social stats tracker").version(version);
 
 program.command("init").description("Run first-time setup wizard").action(runInitWizard);
 
