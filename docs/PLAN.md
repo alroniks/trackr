@@ -6,8 +6,9 @@
   `(id, platform, account, metric, value, captured_at)`
 - Extractor interface + YouTube extractor (official API, ship first —
   it's the only platform with a stable free API)
-- Telegram public-channel extractor (no auth needed, subscriber count is
-  public via the Bot API `getChatMemberCount` or web preview scrape)
+- Telegram public-channel extractor (no auth needed, subscriber count comes
+  from the `t.me/s/<channel>` public preview page — simpler than the Bot API
+  route this started with, which needed a bot token for no real benefit)
 - `trackr fetch` command wired to run all configured extractors
 - `trackr report` — basic table output (via `cli-table3` or similar)
 
@@ -20,7 +21,8 @@ Reviewed the `Пляцоўкі` database — 15 platforms tracked, prioritized b
   YouTube ✅, TikTok
 - **Звычайны:** Patreon, Threads, Substack, Medium, Twitter/X
 - **Мінімальны:** LinkedIn (showcase page), Mastodon, Bluesky
-- **Not yet leveled / not configured:** Spotify (for Podcasters), Reddit
+- **Dropped (not popular in our market, revisit later):** Spotify (for
+  Podcasters), Reddit
 
 `prastoradev` is checked on most rows — that's the flag for "already wired
 into prastora.dev", i.e. a signal for the Phase 4 Jamstack badge, not for CLI
@@ -32,40 +34,50 @@ These platforms have stable public APIs that need no cookies, so they belong
 in the same low-risk tier as YouTube and Telegram — do these before touching
 anything cookie-based.
 
-- [ ] **Mastodon** (`vkl.world/@ivanklm`) — public REST API,
+- [x] **Mastodon** (`vkl.world/@ivanklm`) — public REST API,
   `GET /api/v1/accounts/lookup?acct=ivanklm` returns `followers_count`, no
   auth needed for public instance data.
-- [ ] **Bluesky** (`ikby.tech`) — AT Protocol public endpoint,
+- [x] **Bluesky** (`ikby.tech`) — AT Protocol public endpoint,
   `GET https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=ikby.tech`
   returns `followersCount`, no auth needed.
-- [ ] **Reddit** (not yet added as a row in the Notion table — add it first)
-  — profile `.json` endpoints (`/user/<name>/about.json`) work unauthenticated
-  for low request volume, but Reddit tightened third-party API access in 2023;
-  verify current behavior before relying on it, and be ready to fall back to
-  a registered OAuth app if anonymous reads get blocked.
+- **Reddit** — was built (public `.json` profile endpoint, no auth), then
+  dropped: not a platform this project's audience cares about. Simple enough
+  to resurrect from git history if that changes.
 
 ## Phase 2: Cookie-based / fragile-scrape extractors
 
 - Firefox cookie reader (`cookies.sqlite` direct read, unencrypted on FF)
 - Rate limiting / jitter between requests, hard cap on frequency
 - Per-platform tasks, in priority order:
-  - [ ] **Twitter/X** (`ikbytech`) — authenticated GraphQL endpoints, same
-    pattern as gallery-dl's twitter extractor; expect to re-patch whenever X
-    rotates query IDs or tightens auth. (Stub already in
-    `src/extractors/twitter.ts`.)
-  - [ ] **Instagram** (`ikbytech`) — cookie-based session request to the
-    private web API; poll less frequently than X, higher flag risk.
-  - [ ] **LinkedIn** — two Notion rows share one extractor: personal profile
+  - [x] **Twitter/X** (`ikbytech`) — a hand-crafted GraphQL request (bearer
+    token + cookies, gallery-dl's approach) reliably 401'd even with a fresh
+    login, because X now gates that endpoint behind an `x-client-transaction-id`
+    header computed by obfuscated JS in its frontend bundle. Switched to
+    driving a real headless browser (Playwright) with the same Firefox
+    cookies injected, and reading the `UserByScreenName` response it
+    produces — X's own JS computes the header, we just listen for the
+    result. Note X's public `followers_count` itself is verified-followers-
+    only since 2024, not a total-followers count — that's an X change,
+    not an extractor limitation.
+  - [x] **Instagram** (`ikbytech`) — the old `web_profile_info` REST endpoint
+    (instaloader/gallery-dl's approach) reliably 429'd even with a fresh
+    login, while a real browser using the same cookies loaded the profile
+    fine (Instagram's current frontend calls a multiplexed `/api/graphql`
+    endpoint instead). Switched to Playwright, same as Twitter/X: render the
+    real page and read the follower count out of the DOM's `title`
+    attribute (exact count, not the abbreviated "12.3K" visible text). Poll
+    less frequently than X, higher flag risk.
+  - [x] **LinkedIn** — two Notion rows share one extractor: personal profile
     (`ivanklimchuk`, Топ-5) and showcase page (`104646301`, Мінімальны).
     LinkedIn is the most aggressive platform about detecting and rate-limiting
     automation — treat this as best-effort, poll least frequently of all
     extractors, and don't be surprised if it needs to be paused entirely.
-  - [ ] **Threads** (`@ikbytech`) — Meta ships an official Threads API now
-    (OAuth + app review), but it may not expose follower count for a personal
-    account without extra permissions. Start by reusing the same Meta login
-    session as Instagram (same cookie jar); fall back to the official API only
-    if that turns out more stable.
-  - [ ] **TikTok** (`ikbytech`) — no usable public follower-count API without
+  - [x] **Threads** (`@ikbytech`) — turned out simpler than planned: public
+    profile pages show the exact follower count with no login needed at all
+    (confirmed live, no cookies). Still needs Playwright though — same as
+    Instagram, it's a client-rendered React app with no data in the initial
+    HTML, so a plain `fetch` sees nothing.
+  - [x] **TikTok** (`ikbytech`) — no usable public follower-count API without
     a business partnership. Plan: fetch the public profile page and parse the
     follower count out of the embedded JSON blob TikTok ships with the page
     (`SIGI_STATE` / `__UNIVERSAL_DATA_FOR_REHYDRATION__` depending on which
@@ -78,17 +90,40 @@ anything cookie-based.
 No auth needed for these, but there's also no stable API — parsing is against
 public HTML/embedded JSON, so treat these as similarly fragile to Phase 2.
 
-- [ ] **Patreon** (`ikbytech`) — the public creator page embeds patron count
-  in its HTML/JSON without requiring login.
-- [ ] **Medium** (`@ikbytech`) — public profile page has follower count in an
-  embedded JSON blob, no login needed.
-- [ ] **Substack** (`@ikbytech`) — subscriber count is normally private to the
-  author and not shown on the public page; confirm whether it's exposed
-  anywhere public before building this. If not, it needs the author's
-  authenticated dashboard session (cookie-based, same tier as Phase 2).
-- [ ] **Spotify for Podcasters** (`ikbynews`) — no public stats API; requires
-  the creator dashboard session (cookie-based). Not in Топ-5, so lowest
-  priority of the whole list.
+- [x] **Patreon** (`ikbytech`) — the Cloudflare Managed Challenge that blocked
+  a real Playwright *Chromium* browser (headless and headed, with
+  `navigator.webdriver` patched) does not block Playwright's *Firefox*
+  engine using the same session's cookies (including its `cf_clearance`
+  cookie) — confirmed live, reliably, after the account logged into Patreon
+  in real Firefox. Not a stealth patch, just matching the browser family
+  that actually earned the clearance cookie; Cloudflare's check here appears
+  tied to that fingerprint rather than automation detection per se. This
+  makes the extractor more fragile than the others (if Cloudflare tightens
+  further, there may be no legitimate fallback), and it reads the *creator's
+  own dashboard view* of their page (`"N total"` members, only visible
+  logged in as that page's owner) rather than a public patron count.
+- [x] **Medium** (`@ivanklimchuk` — `@ikbytech` doesn't exist on Medium,
+  that was a bad handle guess from testing against the wrong account) —
+  Playwright passes Medium's Cloudflare check fine, and the follower count
+  is plain DOM text (`"137 followers"`), not an embedded JSON blob as
+  originally assumed. No hidden exact-value attribute for larger counts
+  though (unlike X/Instagram/Threads) — Medium abbreviates ("83K
+  followers"), so this has the same precision tradeoff as YouTube's cookie
+  fallback. Follower-count visibility also seems to vary per account (a
+  couple of real, established profiles just don't show it) — nothing to
+  fix there, that's the account's own display setting or Medium's call.
+- [x] **Substack** (`@ikbytech`) — confirmed live: the public page's embedded
+  state literally has `subscriber_count: false` for this account, so it
+  needs the author's authenticated dashboard session, same as originally
+  guessed. Reads `"Total subscribers"` off `/publish/home`. One quirk: that
+  page never fires a `domcontentloaded`-style "finished loading" event (some
+  long-lived connection keeps it "loading" forever in Chromium's eyes), so
+  the extractor navigates with `waitUntil: "commit"` plus a fixed settle
+  delay instead of the load-state waits other extractors use.
+- **Spotify for Podcasters** (`ikbynews`) — dropped without being built: not
+  a platform this project's audience cares about right now. Revisit later if
+  that changes (no public stats API; would've needed the creator dashboard
+  session, cookie-based).
 
 ## Phase 3: Notifications
 - Weekly digest via Telegram bot (delta vs last snapshot, per account)

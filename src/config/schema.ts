@@ -11,13 +11,11 @@ export const PlatformSchema = z.enum([
   "threads",
   "mastodon",
   "bluesky",
-  "reddit",
   "linkedin",
   "tiktok",
   "patreon",
   "medium",
   "substack",
-  "spotify",
 ]);
 export type Platform = z.infer<typeof PlatformSchema>;
 
@@ -37,7 +35,7 @@ export const NotifyConfigSchema = z.object({
 
 export const TrackrConfigSchema = z.object({
   accounts: z.array(AccountConfigSchema),
-  browser: z.enum(["firefox", "chrome", "manual"]).default("firefox"),
+  browser: z.enum(["firefox", "manual"]).default("firefox"),
   schedule: z.enum(["weekly", "daily", "manual"]).default("weekly"),
   notify: NotifyConfigSchema,
   youtubeApiKey: z.string().optional(),
