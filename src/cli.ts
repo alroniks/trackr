@@ -2,7 +2,8 @@
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { runInitWizard } from "./wizard/init.js";
-import { loadConfig } from "./config/store.js";
+import { editAccount, removeAccount } from "./wizard/edit.js";
+import { configPath, loadConfig } from "./config/store.js";
 import { printConfigReport } from "./config/report.js";
 import { getCookies } from "./cookies/index.js";
 import { YoutubeExtractor } from "./extractors/youtube.js";
@@ -209,7 +210,7 @@ program
     console.log(`Wrote ${exportLatestFetch(opts.out)}`);
   });
 
-program
+const configCommand = program
   .command("config")
   .description("Show the current configuration (accounts, browser, schedule, notify)")
   .action(() => {
@@ -219,6 +220,33 @@ program
       process.exit(1);
     }
     printConfigReport(config);
+    console.log(`\nConfig file: ${configPath()}`);
+  });
+
+configCommand
+  .command("edit <platform> [handle]")
+  .description(
+    "Edit an existing account's handle/metrics (pass handle to disambiguate when a platform has more than one)"
+  )
+  .action(async (platform: string, handle: string | undefined) => {
+    const parsed = PlatformSchema.safeParse(platform);
+    if (!parsed.success) {
+      console.error(`Unknown platform "${platform}". Valid platforms: ${PlatformSchema.options.join(", ")}`);
+      process.exit(1);
+    }
+    await editAccount(parsed.data, handle);
+  });
+
+configCommand
+  .command("remove <platform> [handle]")
+  .description("Remove a configured account (pass handle to disambiguate when a platform has more than one)")
+  .action(async (platform: string, handle: string | undefined) => {
+    const parsed = PlatformSchema.safeParse(platform);
+    if (!parsed.success) {
+      console.error(`Unknown platform "${platform}". Valid platforms: ${PlatformSchema.options.join(", ")}`);
+      process.exit(1);
+    }
+    await removeAccount(parsed.data, handle);
   });
 
 program.parse();

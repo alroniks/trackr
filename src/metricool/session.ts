@@ -47,7 +47,10 @@ export async function runMetricoolLogin(): Promise<void> {
     await page.goto("https://app.metricool.com/login", { waitUntil: "domcontentloaded" });
 
     console.log("A browser window just opened — log in to Metricool there. Waiting up to 5 minutes...");
-    await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 5 * 60 * 1000 });
+    await page.waitForURL(
+      (url) => url.hostname.endsWith("metricool.com") && !url.pathname.includes("/login"),
+      { timeout: 5 * 60 * 1000 }
+    );
 
     const state = await context.storageState();
     mkdirSync(dirname(SESSION_PATH), { recursive: true });
