@@ -1,0 +1,43 @@
+name: Feature request
+description: Suggest an idea or a new platform extractor.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before requesting a feature, please skim [AGENTS.md](https://github.com/alroniks/trackr/blob/main/AGENTS.md)
+        — Trackr is deliberately local-first and scoped to your own accounts.
+        Requests for telemetry/hosted features, or for tracking accounts you
+        don't own, are out of scope by design and will likely be declined.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: What are you trying to do that Trackr doesn't currently support?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like to happen? If this is a new platform extractor, note whether it has an official API, a public no-auth endpoint, or requires a logged-in session.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds you're using today, or other approaches you considered.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this hasn't been requested already.
+          required: true
+        - label: This keeps within the project's local-first, own-accounts-only scope.
+          required: true

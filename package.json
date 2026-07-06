@@ -2,6 +2,24 @@
   "name": "trackr",
   "version": "0.1.0",
   "description": "Local-first CLI for tracking your own social media stats",
+  "keywords": [
+    "cli",
+    "social-media",
+    "analytics",
+    "local-first",
+    "self-hosted",
+    "scraper"
+  ],
+  "license": "MIT",
+  "author": "Ivan Klimchuk (https://klimchuk.dev)",
+  "homepage": "https://github.com/alroniks/trackr#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alroniks/trackr.git"
+  },
+  "bugs": {
+    "url": "https://github.com/alroniks/trackr/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -9,6 +27,11 @@
   "bin": {
     "trackr": "./dist/cli.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",
