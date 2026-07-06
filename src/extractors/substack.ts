@@ -12,8 +12,12 @@ import { desktopUserAgent } from "../net/desktop-user-agent.js";
  * Instagram/LinkedIn/TikTok. Uses Playwright rather than plain HTTP because
  * the dashboard is a client-rendered app; also note the dashboard never
  * fires a `domcontentloaded`-style "finished loading" event (looks like a
- * long-lived connection), so this waits on navigation `commit` plus a fixed
- * settle delay instead of the load-state waits other extractors use.
+ * long-lived connection), so this waits on navigation `commit` rather than
+ * the load-state waits other extractors use. The "Total subscribers" stat
+ * card itself is fetched asynchronously after that and its timing varies
+ * (confirmed live: a fixed post-commit delay occasionally fired before the
+ * card had mounted, throwing a false "not found"), so this polls for it
+ * with `waitForFunction` like Instagram/Threads do instead of a flat sleep.
  */
 export class SubstackExtractor implements Extractor {
   platform = "substack" as const;
@@ -41,25 +45,30 @@ export class SubstackExtractor implements Extractor {
         waitUntil: "commit",
         timeout: 30000,
       });
-      await page.waitForTimeout(6000);
 
-      const countText = await page.evaluate(() => {
-        const candidates = Array.from(document.querySelectorAll("body *"));
-        const label = candidates.find(
-          (el) => el.children.length === 0 && /total subscribers/i.test(el.textContent ?? "")
-        );
-        if (!label) return null;
+      const handleResult = await page
+        .waitForFunction(
+          () => {
+            const candidates = Array.from(document.querySelectorAll("body *"));
+            const label = candidates.find(
+              (el) => el.children.length === 0 && /total subscribers/i.test(el.textContent ?? "")
+            );
+            if (!label) return null;
 
-        let container = label.parentElement;
-        for (let i = 0; i < 5 && container; i++) {
-          const text = (container as HTMLElement).innerText?.trim() ?? "";
-          const match = text.match(/^Total subscribers\s*\n?\s*([\d,.]+[KMB]?)/i);
-          if (match) return match[1];
-          container = container.parentElement;
-        }
-        return null;
-      });
+            let container = label.parentElement;
+            for (let i = 0; i < 5 && container; i++) {
+              const text = (container as HTMLElement).innerText?.trim() ?? "";
+              const match = text.match(/^Total subscribers\s*\n?\s*([\d,.]+[KMB]?)/i);
+              if (match) return match[1];
+              container = container.parentElement;
+            }
+            return null;
+          },
+          { timeout: 20000, polling: 250 }
+        )
+        .catch(() => undefined);
 
+      const countText = handleResult ? ((await handleResult.jsonValue()) as string | null) : null;
       if (!countText) {
         throw new Error(
           `Could not find subscriber count for ${subdomain} (cookies may be expired, not logged in as this publication's author, or Substack changed its dashboard layout)`

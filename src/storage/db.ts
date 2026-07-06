@@ -17,5 +17,15 @@ export function getDb(): Database.Database {
       captured_at TEXT NOT NULL
     );
   `);
+
+  // Lightweight forward migration: `is_fallback` was added after this table
+  // already shipped, so existing databases need it bolted on rather than
+  // recreated (CREATE TABLE IF NOT EXISTS won't add columns to a table that
+  // already exists).
+  const columns = db.prepare(`PRAGMA table_info(snapshots)`).all() as { name: string }[];
+  if (!columns.some((c) => c.name === "is_fallback")) {
+    db.exec(`ALTER TABLE snapshots ADD COLUMN is_fallback INTEGER NOT NULL DEFAULT 0;`);
+  }
+
   return db;
 }

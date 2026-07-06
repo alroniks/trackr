@@ -16,14 +16,25 @@ import { ThreadsExtractor } from "./extractors/threads.js";
 import { MediumExtractor } from "./extractors/medium.js";
 import { SubstackExtractor } from "./extractors/substack.js";
 import { PatreonExtractor } from "./extractors/patreon.js";
+import { MetricoolExtractor } from "./extractors/metricool.js";
+import { runMetricoolLogin } from "./metricool/session.js";
 import type { MetricReading } from "./extractors/types.js";
 import { PlatformSchema, type AccountConfig, type TrackrConfig } from "./config/schema.js";
-import { insertSnapshot, latestSnapshots } from "./storage/snapshots.js";
+import { insertSnapshot, latestSnapshots, latestValueFor, seriesSnapshots } from "./storage/snapshots.js";
+import { exportLatestFetch } from "./export/json.js";
 
 const program = new Command();
 program.name("trackr").description("Local-first social stats tracker");
 
 program.command("init").description("Run first-time setup wizard").action(runInitWizard);
+
+program
+  .command("metricool-login")
+  .description(
+    "One-time interactive login to Metricool (opens a real browser window) — needed because its " +
+      "session lives in localStorage, not a cookie Firefox's jar can hand over"
+  )
+  .action(runMetricoolLogin);
 
 async function fetchAccount(account: AccountConfig, config: TrackrConfig): Promise<MetricReading[]> {
   switch (account.platform) {
@@ -44,10 +55,7 @@ async function fetchAccount(account: AccountConfig, config: TrackrConfig): Promi
         account.metrics
       );
     case "tiktok":
-      return new TiktokExtractor(getCookies("tiktok.com", config.browser)).fetch(
-        account.handle,
-        account.metrics
-      );
+      return new TiktokExtractor().fetch(account.handle, account.metrics);
     case "twitter":
       return new TwitterExtractor(getCookies("x.com", config.browser)).fetch(
         account.handle,
@@ -71,6 +79,8 @@ async function fetchAccount(account: AccountConfig, config: TrackrConfig): Promi
         account.handle,
         account.metrics
       );
+    case "metricool":
+      return new MetricoolExtractor().fetch(account.handle, account.metrics);
     default:
       throw new Error(`No extractor wired up yet for platform "${account.platform}" (see docs/PLAN.md).`);
   }
@@ -124,12 +134,29 @@ program
         const readings = await fetchAccount(account, config);
         for (const r of readings) {
           insertSnapshot(account.platform, account.handle, r.metric, r.value);
-          console.log(`✓ ${account.platform}/${account.handle} ${r.metric} = ${r.value}`);
+          if (r.note) {
+            console.log(`⚠ ${account.platform}/${account.handle} ${r.metric} = ${r.value} (${r.note})`);
+          } else {
+            console.log(`✓ ${account.platform}/${account.handle} ${r.metric} = ${r.value}`);
+          }
         }
       } catch (err) {
         failures++;
         const message = err instanceof Error ? err.message : String(err);
         console.error(`✗ ${account.platform}/${account.handle} failed: ${message}`);
+
+        // Provider failed for the whole account this cycle — carry the last
+        // known value forward per metric instead of leaving a gap, so the
+        // series a consumer reads (report/export) always has a data point
+        // for this run, just a stale one flagged as such.
+        for (const metric of account.metrics) {
+          const fallback = latestValueFor(account.platform, account.handle, metric);
+          if (fallback === undefined) continue;
+          insertSnapshot(account.platform, account.handle, metric, fallback, true);
+          console.log(
+            `⚠ ${account.platform}/${account.handle} ${metric} = ${fallback} (fallback: reused last known value, provider failed this run)`
+          );
+        }
       }
     }
 
@@ -141,11 +168,41 @@ program
     }
   });
 
+function formatSeriesTable(series: ReturnType<typeof seriesSnapshots>, limit: number) {
+  const labels = Array.from({ length: limit }, (_, i) => (i === limit - 1 ? "latest" : `-${limit - 1 - i}`));
+  return series.map((s) => {
+    const row: Record<string, string | number> = { platform: s.platform, account: s.account, metric: s.metric };
+    const padCount = limit - s.points.length;
+    for (let i = 0; i < limit; i++) {
+      const point = i < padCount ? undefined : s.points[i - padCount];
+      row[labels[i]] = point ? (point.isFallback ? `${point.value}*` : point.value) : "";
+    }
+    return row;
+  });
+}
+
 program
   .command("report")
-  .description("Print latest known values")
-  .action(() => {
-    console.table(latestSnapshots());
+  .description("Print latest known values, or a --series of the last N fetches per platform/account/metric")
+  .option(
+    "-s, --series [count]",
+    "Print the last N fetches per platform/account/metric (default 10, `*` marks a fallback/carried-over value) instead of just the latest"
+  )
+  .action((opts: { series?: string | true }) => {
+    if (opts.series === undefined) {
+      console.table(latestSnapshots());
+      return;
+    }
+    const count = opts.series === true ? 10 : Number(opts.series);
+    console.table(formatSeriesTable(seriesSnapshots(count), count));
+  });
+
+program
+  .command("export")
+  .description("Write the latest fetch's snapshot values to a JSON file named with that fetch's date")
+  .option("-o, --out <dir>", "Output directory", "data/exports")
+  .action((opts: { out: string }) => {
+    console.log(`Wrote ${exportLatestFetch(opts.out)}`);
   });
 
 program

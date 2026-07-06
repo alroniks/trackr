@@ -33,10 +33,14 @@ each reading is inserted as a row in the local SQLite `snapshots` table →
   two bits shared across extractor files. `patreon.ts` is also the one
   extractor using Playwright's Firefox engine instead of Chromium (see
   `AGENTS.md`) — Firefox's own default UA needs no such correction.
-  LinkedIn, TikTok, and YouTube's cookie-based paths are confirmed still
-  working over plain HTTP, so they weren't converted.
+  LinkedIn and YouTube's cookie-based paths, and TikTok's cookie-less public
+  scrape, are confirmed still working over plain HTTP, so they weren't
+  converted. TikTok is a special case: it sends **no** cookies at all — a
+  logged-in Firefox session now trips TikTok's WAF (flat 403, or a 200
+  "Please wait..." JS-challenge page), while a fully anonymous request
+  reliably gets the real profile page (see `AGENTS.md`).
 - `cookies/` — Firefox cookie jar reader, used only by extractors that need
-  an authenticated session (X/Twitter, Instagram, LinkedIn, TikTok, Substack,
+  an authenticated session (X/Twitter, Instagram, LinkedIn, Substack,
   Patreon). Firefox is the only supported browser — Chrome encrypts its
   cookie store via the OS keychain instead of a plain sqlite file, so it's
   not a "not built yet" gap, it's just unsupported. Isolated from extractors

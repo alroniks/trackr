@@ -3,7 +3,7 @@ import { loadConfig, saveConfig } from "../config/store.js";
 import { printConfigReport } from "../config/report.js";
 import { PLATFORMS } from "../config/platforms.js";
 import { checkFirefoxAvailable } from "../cookies/firefox.js";
-import type { TrackrConfig, Platform, Metric, AccountConfig } from "../config/schema.js";
+import type { TrackrConfig, Platform, AccountConfig } from "../config/schema.js";
 
 export async function runInitWizard(): Promise<void> {
   p.intro("trackr init");
@@ -46,19 +46,13 @@ export async function runInitWizard(): Promise<void> {
   const newAccounts: AccountConfig[] = [];
   for (const platform of newPlatforms) {
     const handle = (await p.text({
-      message: `Handle / channel ID for ${platform}:`,
+      message:
+        platform === "linkedin"
+          ? "Handle for linkedin (personal profile: your public identifier, e.g. ivanklimchuk; company Page: prefix with `company:`, e.g. company:prastoradev):"
+          : `Handle / channel ID for ${platform}:`,
     })) as string;
 
-    const metrics = (await p.multiselect({
-      message: `Which metrics for ${platform}?`,
-      options: [
-        { value: "followers", label: "Follower / subscriber count" },
-        { value: "views", label: "Views" },
-        { value: "engagement", label: "Engagement (likes/comments)" },
-      ],
-    })) as Metric[];
-
-    newAccounts.push({ platform, handle, metrics });
+    newAccounts.push({ platform, handle, metrics: ["followers"] });
   }
 
   let youtubeApiKey = existing?.youtubeApiKey;

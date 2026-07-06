@@ -68,10 +68,28 @@ anything cookie-based.
     attribute (exact count, not the abbreviated "12.3K" visible text). Poll
     less frequently than X, higher flag risk.
   - [x] **LinkedIn** — two Notion rows share one extractor: personal profile
-    (`ivanklimchuk`, Топ-5) and showcase page (`104646301`, Мінімальны).
-    LinkedIn is the most aggressive platform about detecting and rate-limiting
-    automation — treat this as best-effort, poll least frequently of all
-    extractors, and don't be surprised if it needs to be paused entirely.
+    (`ivanklimchuk`, Топ-5) and the prastora.dev company Page (`prastoradev`,
+    Мінімальны — same numeric entity, `104646301`, that earlier notes called
+    a "showcase page"). Distinguished purely by handle convention, at the
+    connector level: a plain handle (`ivanklimchuk`) hits the personal-profile
+    Voyager endpoint, a `company:`-prefixed handle (`company:prastoradev`)
+    hits the organization one instead — no separate config field needed.
+    LinkedIn no longer sets a `JSESSIONID` cookie on an ordinary page load
+    (confirmed live, absent from Firefox's jar right after logging in), so
+    the extractor mints its own csrf token and sends it as both the
+    `JSESSIONID` cookie and the `csrf-token` header — confirmed live that
+    LinkedIn's check is a plain double-submit (header must equal cookie),
+    not a server-issued token. The personal-profile endpoint
+    (`/identity/profiles/{id}/networkinfo`) currently returns a flat `410
+    Gone` (confirmed live) — LinkedIn appears to have retired it; the
+    organization endpoint (`/organization/companies?q=universalName&...`,
+    reading `elements[0].followingInfo.followerCount`) still works. Personal
+    profile follower tracking is broken until a replacement endpoint is
+    found — likely one of LinkedIn's newer opaque `graphql` queries, not yet
+    identified. LinkedIn is the most aggressive platform about detecting and
+    rate-limiting automation — treat this as best-effort, poll least
+    frequently of all extractors, and don't be surprised if it needs to be
+    paused entirely.
   - [x] **Threads** (`@ikbytech`) — turned out simpler than planned: public
     profile pages show the exact follower count with no login needed at all
     (confirmed live, no cookies). Still needs Playwright though — same as
@@ -81,9 +99,12 @@ anything cookie-based.
     a business partnership. Plan: fetch the public profile page and parse the
     follower count out of the embedded JSON blob TikTok ships with the page
     (`SIGI_STATE` / `__UNIVERSAL_DATA_FOR_REHYDRATION__` depending on which
-    version of the page renders). No cookies strictly required, but TikTok's
-    bot protection makes this the most likely extractor to break silently —
-    budget time to re-check it periodically.
+    version of the page renders). Sends **no** cookies — confirmed live that
+    attaching a logged-in Firefox session now trips TikTok's WAF (flat 403,
+    or a 200 "Please wait..." JS-challenge page even with just the `_waf*`
+    cookies stripped), while a fully anonymous request reliably gets the real
+    page. TikTok's bot protection makes this the most likely extractor to
+    break silently — budget time to re-check it periodically.
 
 ## Phase 2.5: Public-page scraping (no login, no official API)
 

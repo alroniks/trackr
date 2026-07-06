@@ -15,9 +15,11 @@ no SaaS backend. Data lives in a local SQLite file.
 3. **Prefer official APIs when they exist and are free** (YouTube Data API)
    — configuring one is optional, not required, since every extractor also
    supports a no-key fallback. Fall back to cookie-based session scraping
-   otherwise (X/Twitter, Instagram, LinkedIn, TikTok, Substack, Patreon, and
+   otherwise (X/Twitter, Instagram, LinkedIn, Substack, Patreon, and
    YouTube when no API key is set), or plain public-page scraping where no
-   auth is needed at all (Telegram, Mastodon, Bluesky, Threads, Medium).
+   auth is needed at all (Telegram, Mastodon, Bluesky, Threads, Medium,
+   TikTok — sending a logged-in session cookie actually trips TikTok's WAF,
+   see below).
    Telegram in particular started out on the Bot API but that needed a bot
    token for no real benefit — its `t.me/s/<channel>` public preview page
    has the same number with zero setup. Cookie/page scrapes are inherently
@@ -55,7 +57,7 @@ no SaaS backend. Data lives in a local SQLite file.
   still client-rendered with nothing in the initial HTML, so a plain `fetch`
   sees nothing either way. Substack and Patreon need the author's own
   logged-in dashboard session (their subscriber/patron counts aren't public)
-  — same cookie-based tier as Instagram/LinkedIn/TikTok, just read via a
+  — same cookie-based tier as Instagram/LinkedIn, just read via a
   browser instead of a raw request because the dashboards are client-
   rendered apps. Driving a real browser sidesteps all of it: X's extractor
   intercepts the network response its own JS produces; the rest read the
@@ -88,7 +90,12 @@ no SaaS backend. Data lives in a local SQLite file.
   existing plain-HTTP approaches are confirmed still working, and a real
   browser process per fetch is real overhead (seconds not milliseconds,
   much more memory) only worth paying where a plain HTTP request
-  structurally can't work.
+  structurally can't work. TikTok's plain HTTP request sends **no** cookies
+  at all (unlike LinkedIn, which still uses the cookie-based tier above) —
+  confirmed live that attaching a logged-in Firefox session cookie jar now
+  trips TikTok's WAF (flat 403, or a 200 "Please wait..." JS-challenge page
+  even with just the `_waf*` cookies stripped out), while a fully anonymous
+  request reliably gets the real profile page with the stats blob intact.
 
 ## Commands (target CLI surface)
 - `trackr init` — run the setup wizard

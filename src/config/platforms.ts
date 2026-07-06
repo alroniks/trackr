@@ -11,7 +11,11 @@ export interface PlatformInfo {
 export const PLATFORMS: PlatformInfo[] = [
   { value: "youtube", label: "YouTube (official API, or cookie-based if no key)", implemented: true },
   { value: "instagram", label: "Instagram (cookie-based)", implemented: true },
-  { value: "linkedin", label: "LinkedIn personal profile (cookie-based)", implemented: true },
+  {
+    value: "linkedin",
+    label: "LinkedIn personal profile or Page (cookie-based)",
+    implemented: true,
+  },
   { value: "telegram", label: "Telegram channel (public, no auth)", implemented: true },
   { value: "tiktok", label: "TikTok (public page scrape)", implemented: true },
   { value: "twitter", label: "X / Twitter (cookie-based, less stable)", implemented: true },
@@ -21,4 +25,9 @@ export const PLATFORMS: PlatformInfo[] = [
   { value: "medium", label: "Medium (public page, no auth)", implemented: true },
   { value: "substack", label: "Substack (cookie-based, author dashboard)", implemented: true },
   { value: "patreon", label: "Patreon (cookie-based, author dashboard)", implemented: true },
+  {
+    value: "metricool",
+    label: "Metricool (cross-network summary — views/likes/engagement, own login session)",
+    implemented: true,
+  },
 ];

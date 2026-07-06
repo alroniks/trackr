@@ -1,7 +1,5 @@
 import type { Extractor, MetricReading } from "./types.js";
 import type { Metric } from "../config/schema.js";
-import type { Cookie } from "../cookies/types.js";
-import { getCookieHeader } from "../cookies/index.js";
 import { fetchWithRetry } from "../net/fetch-with-retry.js";
 
 const STATS_BLOB_RE = /<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)<\/script>/s;
@@ -9,19 +7,21 @@ const STATS_BLOB_RE = /<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?
 /**
  * No usable public follower-count API without a business partnership, so
  * this parses the embedded JSON blob TikTok ships with the public profile
- * page. Cookies aren't strictly required but reduce the odds of hitting an
- * interstitial/bot-check page. Most likely extractor to break silently if
- * TikTok changes the page's data blob shape — see docs/PLAN.md.
+ * page. Deliberately sends no cookies (unlike Instagram/LinkedIn's
+ * cookie-based tier): confirmed live that attaching a logged-in Firefox
+ * session now trips TikTok's WAF — either a flat 403, or a 200 "Please
+ * wait..." JS-challenge page even with just the `_waf*` cookies stripped —
+ * while a fully anonymous request reliably gets the real profile page with
+ * the stats blob intact. Most likely extractor to break silently if TikTok
+ * changes the page's data blob shape or starts WAF-challenging anonymous
+ * requests too — see docs/PLAN.md.
  */
 export class TiktokExtractor implements Extractor {
   platform = "tiktok" as const;
 
-  constructor(private cookies: Cookie[]) {}
-
   async fetch(username: string, metrics: Metric[]): Promise<MetricReading[]> {
     const res = await fetchWithRetry(`https://www.tiktok.com/@${encodeURIComponent(username)}`, {
       headers: {
-        cookie: getCookieHeader(this.cookies),
         "user-agent": "Mozilla/5.0",
       },
     });

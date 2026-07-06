@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const MetricSchema = z.enum(["followers", "engagement", "views"]);
+export const MetricSchema = z.enum(["followers", "engagement", "views", "likes"]);
 export type Metric = z.infer<typeof MetricSchema>;
 
 export const PlatformSchema = z.enum([
@@ -16,6 +16,7 @@ export const PlatformSchema = z.enum([
   "patreon",
   "medium",
   "substack",
+  "metricool",
 ]);
 export type Platform = z.infer<typeof PlatformSchema>;
 

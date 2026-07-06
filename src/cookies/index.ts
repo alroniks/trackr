@@ -23,10 +23,22 @@ export function getCookies(domain: string, browser: TrackrConfig["browser"]): Co
   return cookies;
 }
 
+/**
+ * Firefox's cookie jar can hold the same cookie name scoped to both a
+ * parent domain and a subdomain (e.g. `bcookie` under both `.linkedin.com`
+ * and `.www.linkedin.com`) — a real browser resolves that by specificity,
+ * but joining every row as-is sends the name twice in one `Cookie` header,
+ * which LinkedIn's API rejects outright with a 400 (confirmed live). Keep
+ * only the most specific (longest domain) row per name to match what a
+ * browser would actually send.
+ */
 export function getCookieHeader(cookies: Cookie[]): string {
-  return cookies.map((c) => `${c.name}=${c.value}`).join("; ");
-}
-
-export function getCookieValue(cookies: Cookie[], name: string): string | undefined {
-  return cookies.find((c) => c.name === name)?.value;
+  const byName = new Map<string, Cookie>();
+  for (const cookie of cookies) {
+    const existing = byName.get(cookie.name);
+    if (!existing || cookie.domain.length > existing.domain.length) {
+      byName.set(cookie.name, cookie);
+    }
+  }
+  return [...byName.values()].map((c) => `${c.name}=${c.value}`).join("; ");
 }

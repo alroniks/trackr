@@ -74,8 +74,17 @@ export class YoutubeExtractor implements Extractor {
   private async fetchViaCookies(channelId: string, metrics: Metric[]): Promise<MetricReading[]> {
     if (!metrics.includes("followers")) return [];
 
+    // Raw channel IDs (`UC` + 22 chars) live under `/channel/{id}`; anything
+    // else is a vanity handle (confirmed live: `/channel/ikbytech/about`
+    // 404s, `/@ikbytech/about` doesn't), so it needs the `/@handle` path
+    // instead — with any leading `@` the user already typed stripped first
+    // to avoid doubling it.
+    const path = /^UC[\w-]{22}$/.test(channelId)
+      ? `channel/${encodeURIComponent(channelId)}`
+      : `@${encodeURIComponent(channelId.replace(/^@/, ""))}`;
+
     const res = await fetchWithRetry(
-      `https://www.youtube.com/channel/${encodeURIComponent(channelId)}/about`,
+      `https://www.youtube.com/${path}/about`,
       {
         headers: {
           cookie: getCookieHeader(this.cookies),
